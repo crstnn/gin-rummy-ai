@@ -1,4 +1,4 @@
--- | A simple opponent. It keeps the fewest unmatched points, knocks as soon as
+-- | A greedy opponent. It keeps the fewest unmatched points, knocks as soon as
 -- it can, and remembers nothing.
 module Greedy (greedy, fewestPoints) where
 

@@ -1,4 +1,4 @@
--- | Play the 2020 player against the simple one, and count the wins.
+-- | Play the 2020 player against a greedy one, and count the wins.
 module Main (main) where
 
 import Data.Word (Word64)
