@@ -284,7 +284,7 @@ makeMelds _ _ cards = makeMelds' cards
 
 -- Auxiliary function without the omitted arguments in the original function (makes the best possible meld irrespective of game state)
 makeMelds' :: [Card] -> [Meld]     
-makeMelds' cards = fillMeldWithDeadwood cards $ getBestMeld $ removeIllegalMelds $ meldCombinations $ (makeSets cards) ++ (makeStraights cards)
+makeMelds' cards = fillMeldWithDeadwood cards $ getBestMeld $ meldCombinations $ (makeSets cards) ++ (makeStraights cards)
 
 -- This function makes the best of 10 cards but only returns melds of size 9
 makeMeld9 :: [Card] -> [Meld]
@@ -303,9 +303,15 @@ rankToNumber :: Card -> Int
 rankToNumber (Card _ r) | fromEnum r >= 10 = 10
                         | otherwise = (fromEnum r) + 1
 
--- given a list of sets or straights creates all the possible combinations of them
-meldCombinations :: [a] -> [[a]]
-meldCombinations = filter (not.null) . subsequences
+-- given a list of sets or straights creates all the possible combinations of them (excluding those that use a card twice)
+meldCombinations :: [Meld] -> [[Meld]]
+meldCombinations [] = [[]]
+meldCombinations (x:rest) = (map (x:) (filter (not . isCardShared x) combinations)) ++ combinations
+  where combinations = meldCombinations rest
+
+-- checks if a meld uses a card that is already in the list of melds
+isCardShared :: Meld -> [Meld] -> Bool
+isCardShared meld melds = not $ null $ (stripMeld meld) `intersect` (deMeld melds)
 
 -- gets score hand given a meld (counting total gross points inclusive of those cards which fit into sets or straights)
 getMeldScore :: [Meld] -> Int
@@ -326,23 +332,10 @@ stripMeld (Straight5 u v w y z) = [u, v, w, y, z]
 stripMeld (Set3 w y z) = [w, y, z]
 stripMeld (Set4 v w y z) = [v, w, y, z]
 
--- removes illegal melds (with duplicates) and returns only those melds with mutually exclusive elements
-removeIllegalMelds :: [[Meld]] -> [[Meld]]
-removeIllegalMelds lst = catMaybes $ zipWith (\x y -> if not y then Just x else Nothing) lst (isDupCardsListOfLists $ deMeldListofMelds lst)
-
-pairs :: [a] -> [(a, a)]
-pairs rest = zip rest (tail rest)
-
-isDupCardsListOfLists :: [[Card]] -> [Bool]
-isDupCardsListOfLists lst = map (foldl (\x (a,b) -> if x then True else a == b) False) (map pairs (map sortCards lst))
-
 -- given a list of melds strips them of the data type and just returns the given cards
 deMeld :: [Meld] -> [Card]
 deMeld (x:rest) = stripMeld x ++ deMeld rest
 deMeld _ = []
-
-deMeldListofMelds :: [[Meld]] -> [[Card]]
-deMeldListofMelds = map (deMeld)
 
 -- After achieving the maximum points that can be fitted into Straights and/or Sets, Deadwood fills in the rest
 fillMeldWithDeadwood :: [Card] -> [Meld] -> [Meld]
@@ -366,19 +359,19 @@ makeStraights :: [Card] -> [Meld]
 makeStraights l = makeStraights' $ sortBy compare l
 
 -- Card list must be sorted on input (and of length 10 or 11)
--- Maximises the Straights of a hand
+-- Includes the shorter Straights within a longer one as they sometimes fit better with the rest of the hand
 makeStraights' :: [Card] -> [Meld]
 makeStraights' (k:w:x:y:z:rest) 
                 | onlySuit k == onlySuit z && fromEnum (onlyRank k) == (fromEnum $ onlyRank z) - 4 = 
-                  (Straight5 k w x y z):makeStraights' (w:x:y:z:rest)
+                  (Straight3 k w x):(Straight4 k w x y):(Straight5 k w x y z):makeStraights' (w:x:y:z:rest)
                 | onlySuit k == onlySuit y && fromEnum (onlyRank k) == (fromEnum $ onlyRank y) - 3 = 
-                  (Straight4 k w x y):makeStraights' (w:x:y:z:rest)
+                  (Straight3 k w x):(Straight4 k w x y):makeStraights' (w:x:y:z:rest)
                 | onlySuit k == onlySuit x && fromEnum (onlyRank k) == (fromEnum $ onlyRank x) - 2 = 
                   (Straight3 k w x):makeStraights' (w:x:y:z:rest)
                 | otherwise = makeStraights' (w:x:y:z:rest)
 makeStraights' (w:x:y:z:rest) 
                 | onlySuit w == onlySuit z && fromEnum (onlyRank w) == (fromEnum $ onlyRank z) - 3 = 
-                  (Straight4 w x y z):makeStraights' (x:y:z:rest)
+                  (Straight3 w x y):(Straight4 w x y z):makeStraights' (x:y:z:rest)
                 | onlySuit w == onlySuit y && fromEnum (onlyRank w) == (fromEnum $ onlyRank y) - 2 = 
                   (Straight3 w x y):makeStraights' (x:y:z:rest)
                 | otherwise = makeStraights' (x:y:z:rest)
