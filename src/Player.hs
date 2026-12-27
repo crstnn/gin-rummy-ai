@@ -35,7 +35,7 @@ pickCard lastDCard score mem opponentDraw hand
       [memMatrix, memScore] = parseMem currMem -- parsing memory into it's two respective parts
       currMem:: String
       currMem 
-        | mem == Nothing || isScoreDelta score (last $ parseMem $ removeJust mem) = ((initialString 52) ++ ";000;000") -- at the start of every game re-initialise memory
+        | mem == Nothing || not (isScoreSame score (last $ parseMem $ removeJust mem)) = ((initialString 52) ++ ";000;000") -- at the start of every game re-initialise memory
         | otherwise = removeJust mem
       currMatrix:: [Int]
       currMatrix -- adjusting placement of the card atop the discard pile in the matrix
@@ -49,10 +49,10 @@ isOppMoveEq (Just Discard) (Just Discard) = True
 isOppMoveEq (Just Stock) (Just Stock) = True
 isOppMoveEq _ _ = False  
 
--- used to check if a new game has started
-isScoreDelta :: (Score, Score) -> [Int] -> Bool
-isScoreDelta memScore [a, b] = memScore == (a::Score, b::Score)
-isScoreDelta _ _ = undefined -- To ensure exhaustive pattern matching (only necessary on server - but it should never reach this case)
+-- used to check if a new hand has started (the scores only move between hands)
+isScoreSame :: (Score, Score) -> [Int] -> Bool
+isScoreSame memScore [a, b] = memScore == (a::Score, b::Score)
+isScoreSame _ _ = undefined -- To ensure exhaustive pattern matching (only necessary on server - but it should never reach this case)
 
 detuplify :: (a,a) -> [a]
 detuplify (a,b) = [a,b]
@@ -223,18 +223,17 @@ playCard :: Card
   -> [Card]
   -> (Action, String)
 playCard lastPCard score mem hand  
-  | not (isScoreDelta score memScore) && handScore newHandWOdropCard <= 10 && length (retDeadwood (makeMelds' newHandWOdropCard)) == 0
+  | handScore newHandWOdropCard <= 10 && length (retDeadwood (makeMelds' newHandWOdropCard)) == 0
     =(Action Gin cardToDrop, (stateMatrixToMem currMatrix) ++ (scoreToMem $ detuplify score)) -- In case of GIN 
 
-  | not (isScoreDelta score memScore) && ((handScore newHandWOdropCard) <= 10 && 
+  | ((handScore newHandWOdropCard) <= 10 && 
     (((handScore opponentsHand) > (handScore newHandWOdropCard) && (length opponentsHand >= 7)) || (getHandScoreIgnoringMelds newHandWOdropCard < 40))) 
     = (Action Knock cardToDrop, (stateMatrixToMem currMatrix) ++ (scoreToMem $ detuplify score)) -- In case of KNOCK
 
   | otherwise = (Action Drop cardToDrop, (stateMatrixToMem currMatrix) ++ (scoreToMem $ detuplify score)) -- In case of DROP
   where 
     memMatrix:: [Int]
-    memScore:: [Int]
-    [memMatrix, memScore] = parseMem mem
+    memMatrix = head $ parseMem mem
     deadwoodOnTurn:: [Meld]
     deadwoodOnTurn = retDeadwood $ makeMelds' (hand ++ [lastPCard])
     newHandWOdropCard :: [Card]
