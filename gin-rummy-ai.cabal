@@ -19,3 +19,10 @@ executable gin-rummy-ai
   hs-source-dirs:   app
   main-is:          Main.hs
   build-depends:    gin-rummy-ai
+
+test-suite tests
+  import:           shared
+  type:             exitcode-stdio-1.0
+  hs-source-dirs:   test
+  main-is:          Main.hs
+  build-depends:    gin-rummy-ai
