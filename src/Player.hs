@@ -7,13 +7,6 @@ import qualified Parser as P
 import Data.List
 import Data.Ord
 import Data.Maybe
-import Prelude
-import Control.Applicative 
-import Control.Monad
-import Data.Monoid
-import Data.Ratio -- 3%8 -> 3/8
-import Data.Char
--- import Debug.Trace
 
 -- Which pile to draw from
 pickCard :: Card
@@ -68,7 +61,7 @@ handScore :: [Card] -> Int
 handScore [] = 0 
 handScore cards = getMeldScore $ filter (isDeadwood) (makeMelds' cards)
 
--- given the current hand of the A.I. updates the matrix to the appropriate value 1 (see report)
+-- given the current hand of the A.I. updates the matrix to the appropriate value 1
 doHandUpdate :: [Card] -> [Int] -> [Int]
 doHandUpdate hand matrix = updateCardsToMatrix 1 hand matrix
 
@@ -129,19 +122,14 @@ parsePMem = do
 parseMem :: String -> [[Int]]
 parseMem str = fst $ removeJust $ P.parse parsePMem str
 
--- Initialises memory to undefined value: 9 (see report for what the values represent)
+-- Initialises memory to undefined value: 9
+-- (9 is unknown, 0 is buried in the discard pile, 1 is in my hand, 2 was picked up by the opponent and 3 is atop the discard pile)
 initialString :: Int -> String
 initialString n = intersperse ',' $ take (n+1) $ concat["9" | _ <- [0..n-1]]
 
 removeJust :: Maybe a -> a
 removeJust (Just a) = a
 removeJust _ = undefined -- To ensure exhaustive pattern matching (only necessary on server - but it should never reach this case)
-
--- depricated
-convertMatrixToProb :: Maybe Int -> Int -> Float
-convertMatrixToProb item numberOfUnknownCards   
-  | item == Nothing = (fromIntegral (1 `choose` 1))/(fromIntegral (numberOfUnknownCards `choose` 1))
-  | otherwise = fromIntegral $ removeJust item
 
 nextSeed :: Int -> Int
 nextSeed priorSeed = (p1 * priorSeed + p2) `mod` n
@@ -187,7 +175,7 @@ invertFreqCount deadwoodFrequencyCount = map (\x -> ((maximum deadwoodFrequencyC
 lossFunction :: Int -> Int -> Int
 lossFunction cardIdx invFr = (invFr * (cardIdx `mod` 13))
 
--- Monte-Carlo sampling/simulation: (see report for further detailing of its machinations)
+-- Monte-Carlo sampling/simulation: the card to drop is the one with a high rank that rarely ends up in a meld
 doRepeatedSampling :: Int -> Int -> [Int] -> Card -> [Meld] -> (Card, Int)
 doRepeatedSampling numberOfRepeatedSamps seedS matrix lastPCard handM = 
   (idxToCard (deadwoodCardsInHand !! (snd $ maximumValIdx (zipWith (lossFunction) deadwoodCardsInHand invFreqCount))), nSeed) -- After having done the sampling the loss function is used and
@@ -300,7 +288,7 @@ doSplit cards = map (`splitAt` cards) [1..9]
 dropOne :: ([Card], [Card]) -> [Card]
 dropOne (he, ta) = (init he) ++ ta
 
--- semi-redundant function as a simlar function exists in Rules.hs but didn't rely on the function as the points system underwent changes as I was creating this
+-- semi-redundant function as a simlar function exists in Game.hs but didn't rely on the function as the points system underwent changes as I was creating this
 rankToNumber :: Card -> Int
 rankToNumber (Card _ r) | fromEnum r >= 10 = 10
                         | otherwise = (fromEnum r) + 1
@@ -404,13 +392,3 @@ makeSets' (x:y:z:rest)
                 | isHandEqualRank ([x, y, z]) = (Set3 x y z):makeSets' (y:z:rest)
                 | otherwise = makeSets' (y:z:rest)
 makeSets' _ = []
-
-sortCards :: [Card] -> [Card]
-sortCards = sortBy compare
-
--- For combinatorial calculations
-choose :: Int -> Int -> Int
-choose _ 0 = 1
-choose 0 _ = 0
-choose n k = choose (n-1) (k-1) * n `div` k
-
