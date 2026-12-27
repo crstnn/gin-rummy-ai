@@ -174,11 +174,11 @@ getListOfUnknownCards matrix = catMaybes $ zipWith (\idx ele -> if ele == 9 then
 getListOfDeadwoods :: [Meld] -> [Int]
 getListOfDeadwoods hand = map (indexMatrixByCard) (map (stripDeadwood) (retDeadwood hand))
 
--- A hand of ten is picked randomly from the unknown + deadwood cards then removing any duplicate randomly sampled cards
+-- Five cards are picked randomly from the unknown cards then removing any duplicate randomly sampled cards
 randDraw :: Int -> [Int] -> ([Int], Int)
 randDraw seed cardsToSample = (map (\ x -> cardsToSample !! x) (nub randL), nSeed)
   where
-    (randL, nSeed) = cardDraws((length cardsToSample) - 1) 10 seed
+    (randL, nSeed) = cardDraws((length cardsToSample) - 1) 5 seed
 
 -- first inverting the elems of list making the maximum value the minimal value etc.
 invertFreqCount :: [Int] -> [Int]
@@ -200,15 +200,17 @@ doRepeatedSampling numberOfRepeatedSamps seedS matrix lastPCard handM =
     deadwoodCardsInHand :: [Int]
     deadwoodCardsInHand = getListOfDeadwoods handM \\ [indexMatrixByCard lastPCard]
     cardsToSample :: [Int]
-    cardsToSample = unknownCards ++ deadwoodCardsInHand
+    cardsToSample = unknownCards
+    cardsInHand :: [Int]
+    cardsInHand = map (indexMatrixByCard) (deMeld handM)
     -- 10667 is the maximum (arbitrary) number the random values go to (magic numbers have to be set somewhere :) 
     (listOfSampleStartSeeds, nSeed) = cardDraws 10667 numberOfRepeatedSamps seedS
     totalDeadwoodInSampleAndHand :: [Int]
     totalDeadwoodInSampleAndHand = concat $ map (deadwoodInSampleAndHand) (listOfSampleStartSeeds)
-    -- given a sample which cards of those are in the orignal cards considered to be dropped
+    -- given a sample added to my hand which of the cards considered to be dropped end up in a meld
     deadwoodInSampleAndHand :: Int -> [Int]
     deadwoodInSampleAndHand s = 
-      deadwoodCardsInHand `intersect` (map (indexMatrixByCard) (deMeld $ retNDeadwood $ makeMelds' $ map (idxToCard) (fst $ randDraw s cardsToSample)))
+      deadwoodCardsInHand `intersect` (map (indexMatrixByCard) (deMeld $ retNDeadwood $ makeMelds' $ map (idxToCard) (cardsInHand ++ fst (randDraw s cardsToSample))))
     noOfOcc :: Int -> Int
     noOfOcc cardIdx = length $ filter (\x -> x == cardIdx) totalDeadwoodInSampleAndHand
     -- frequency count matrix of cards in consideration to be dropped
