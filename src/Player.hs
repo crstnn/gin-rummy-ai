@@ -188,8 +188,8 @@ lossFunction :: Int -> Int -> Int
 lossFunction cardIdx invFr = (invFr * (cardIdx `mod` 13))
 
 -- Monte-Carlo sampling/simulation: (see report for further detailing of its machinations)
-doRepeatedSampling :: Int -> Int -> [Int] -> [Meld] -> (Card, Int)
-doRepeatedSampling numberOfRepeatedSamps seedS matrix handM = 
+doRepeatedSampling :: Int -> Int -> [Int] -> Card -> [Meld] -> (Card, Int)
+doRepeatedSampling numberOfRepeatedSamps seedS matrix lastPCard handM = 
   (idxToCard (deadwoodCardsInHand !! (snd $ maximumValIdx (zipWith (lossFunction) deadwoodCardsInHand invFreqCount))), nSeed) -- After having done the sampling the loss function is used and
   -- the recommended card to drop is returned
   where
@@ -198,7 +198,7 @@ doRepeatedSampling numberOfRepeatedSamps seedS matrix handM =
     unknownCards :: [Int]
     unknownCards = getListOfUnknownCards matrix
     deadwoodCardsInHand :: [Int]
-    deadwoodCardsInHand = getListOfDeadwoods handM
+    deadwoodCardsInHand = getListOfDeadwoods handM \\ [indexMatrixByCard lastPCard]
     cardsToSample :: [Int]
     cardsToSample = unknownCards ++ deadwoodCardsInHand
     -- 10667 is the maximum (arbitrary) number the random values go to (magic numbers have to be set somewhere :) 
@@ -240,11 +240,11 @@ playCard lastPCard score mem hand
     newHandWOdropCard = ([lastPCard] ++ (hand \\ [cardToDrop]))
     tempCardtoDrop :: Card
     -- source of entropy (number of deadwood on given turn)
-    (tempCardtoDrop, _) = doRepeatedSampling 600 (length deadwoodOnTurn) currMatrixB4CardToDropAdded (makeMelds' (hand ++ [lastPCard])) 
+    (tempCardtoDrop, _) = doRepeatedSampling 600 (length deadwoodOnTurn) currMatrixB4CardToDropAdded lastPCard (makeMelds' (hand ++ [lastPCard])) 
       -- 600 samples of this Monte-Carlo simulation
     cardToDrop:: Card
     cardToDrop 
-      | length (deadwoodOnTurn) >= 1 && tempCardtoDrop /= lastPCard = tempCardtoDrop
+      | length (deadwoodOnTurn \\ [Deadwood lastPCard]) >= 1 = tempCardtoDrop
       | otherwise = stripDeadwood $ head $ retDeadwood $ makeMeld9 $ hand 
     currMatrixB4CardToDropAdded:: [Int]
     currMatrixB4CardToDropAdded = updateFirstInstanceOfElement 0 3 $ doHandUpdate [lastPCard] memMatrix
